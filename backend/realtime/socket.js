@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import {
   findSession,
+  isInAudience,
   isMemberOfGroup,
   isValidSpinnerKey,
   loadAuction,
@@ -53,7 +54,11 @@ export const initSocket = (httpServer) => {
         const { notification, group } = found;
         const isAdmin = isValidSpinnerKey(payload.adminKey);
 
-        if (!isAdmin && !isMemberOfGroup(group, payload.userid)) {
+        if (
+          !isAdmin &&
+          (!isMemberOfGroup(group, payload.userid) ||
+            !isInAudience(notification, payload.userid))
+        ) {
           return reply({ ok: false, message: "Not allowed" });
         }
 

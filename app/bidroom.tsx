@@ -23,6 +23,8 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
   import { useRouter } from "expo-router";
   import AsyncStorage from "@react-native-async-storage/async-storage";
   import BACKEND_URL from "../config";
+import StartLockBar from "../components/StartLock";
+import { markSeen } from "../components/auctionSeen";
   import { useLiveBadges } from "../components/useLiveBadges";
   import { isPinned, pinSpin, syncPins, unpinSpin } from "../components/spinPin";
 
@@ -680,6 +682,14 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
       }
     }, [userid]);
 
+    // the member sees an ended auction's winner here: the server starts its 1 hour
+    useEffect(() => {
+      if (!userid) return;
+      notifications.forEach((n: any) => {
+        if (n?.winnerName && !isNoticeLive(n)) markSeen(userid, n._id);
+      });
+    }, [notifications, userid]);
+
     /* ================= LOAD SPIN TIMES SET BY ADMIN ================= */
     const loadSpinAnnouncements = async () => {
       if (!userid) return;
@@ -857,6 +867,7 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
 
     /* ================= SHOW ENDED AUCTION POPUP ================= */
     const showEndedAuctionPopup = async (notification: any) => {
+      markSeen(userid, notification?._id);
       setEndedPopupData(notification);
       setEndedPopupVisible(true);
       setEndedPopupLoading(true);
@@ -1387,6 +1398,8 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
                               </View>
                             ) : null}
                           </View>
+                        ) : item.locked && Number(item.startsAt) > 0 ? (
+                          <StartLockBar startsAt={Number(item.startsAt)} onOpen={loadNotifications} />
                         ) : (
                         <TouchableOpacity
                           onPress={() => {
@@ -1420,7 +1433,7 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
                           />
                         </TouchableOpacity>
                         )
-                      ) : (
+                      ) : item.resultHidden ? null : (
                         /* SINGLE BUTTON - Auction results & all bids */
                         <TouchableOpacity
                           onPress={() => showEndedAuctionPopup(item)}
@@ -1455,11 +1468,7 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
                               </Text>
                             </View>
 
-                            <View className="flex-row mt-1">
-                              <Text className="text-gray-700 flex-1 text-xs">
-                                <Text className="font-medium">Name:</Text> {item.winnerName}
-                              </Text>
-                            </View>
+                          
 
                             {item.winnerId && (
   <View className="flex-row mt-0.5">
@@ -1580,12 +1589,15 @@ import { HIDE_GROUP_ID, groupLabel, groupPrefixed, useGroupLabel } from "../comp
                       </Text>
                     </View>
 
+                    {/* the winner's name is shown only to the winner himself */}
+                    {String(endedPopupData.winnerId || "") === String(userid || "") ? (
                     <View className="flex-row justify-between mt-1">
                       <Text className="text-gray-500 text-xs">Name</Text>
                       <Text className="text-gray-800 font-semibold text-xs">
                         {endedPopupData.winnerName}
                       </Text>
                     </View>
+                    ) : null}
 
 {endedPopupData.winnerId ? (
   <View className="flex-row justify-between mt-1">

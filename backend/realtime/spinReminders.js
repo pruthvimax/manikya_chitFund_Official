@@ -1,3 +1,4 @@
+import Notification from "../models/Notification.js";
 import SpinAnnouncement from "../models/SpinAnnouncement.js";
 import { findSession } from "./spinnerCore.js";
 import { buildSpinMessage, notifyGroupMembers } from "./spinAnnounce.js";
@@ -70,7 +71,13 @@ const tick = async () => {
         const lateBy = imminent.ms - left;
         const tolerance = Math.min(60 * 1000, imminent.ms / 2);
         if (sendIt && left > 0 && lateBy <= tolerance) {
-          await notifyGroupMembers(a.groupMongoId, buildSpinMessage(imminent.kind, info));
+          const note = await Notification.findById(a.notificationId).select("audienceMemberIds").lean();
+          await notifyGroupMembers(
+            a.groupMongoId,
+            buildSpinMessage(imminent.kind, info),
+            undefined,
+            note?.audienceMemberIds
+          );
         }
       }
 

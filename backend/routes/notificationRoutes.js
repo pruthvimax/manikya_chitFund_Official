@@ -7,6 +7,7 @@ import {
   deleteNotification,
   deleteWinner,
   getUserNotifications,
+  getGroupMembersLite,
 } from "../controllers/notificationController.js";
 
 const router = express.Router();
@@ -46,6 +47,12 @@ router.delete(
 router.get(
   "/user/:userid",
   getUserNotifications
+);
+
+/* ADMIN: members of a group, for the "Selected members" picker */
+router.get(
+  "/group-members/:gid",
+  getGroupMembersLite
 );
 
 export default router;

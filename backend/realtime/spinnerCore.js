@@ -193,6 +193,13 @@ export const isMemberOfGroup = (group, userid) =>
   Boolean(userid) &&
   (group?.members || []).some((m) => String(m.memberId) === String(userid));
 
+// admin chose "Selected members" for this auction: only they may watch the spin
+// (empty list = every member of the group, as always)
+export const isInAudience = (notification, userid) => {
+  const ids = (notification?.audienceMemberIds || []).map(String);
+  return ids.length === 0 || ids.includes(String(userid));
+};
+
 /* ---------- candidate selection ---------- */
 
 /*

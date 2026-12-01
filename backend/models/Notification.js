@@ -59,6 +59,25 @@ const notificationSchema = new mongoose.Schema(
       default: true,
     },
 
+    // WHO CAN SEE THIS NOTIFICATION (admin).
+    // empty list = every member of the group (as always)
+    // list of member userids = only those members see this notification,
+    // its Bid Now / Bid Room, the Meet link and the winner result.
+    audienceMemberIds: {
+      type: [String],
+      default: [],
+    },
+
+    // AUCTION START (admin). Only used for the countdown reminders
+    // (1 day ... 10 sec before). Empty = no reminders (old notifications).
+    // startDate: DD-MM-YYYY   startTime: HH:MM   (India time)
+    startDate: { type: String, default: "" },
+    startTime: { type: String, default: "" },
+
+    // reminder keys already sent (so none goes out twice)
+    remindersSent: { type: [String], default: [] },
+    remindersDone: { type: Boolean, default: false },
+
     // =========================================================
     // WINNER DETAILS (Admin manually enters after auction ends)
     // =========================================================

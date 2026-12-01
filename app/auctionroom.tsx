@@ -20,6 +20,8 @@ import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import BACKEND_URL from "../config";
+import StartLockBar from "../components/StartLock";
+import { HIDE_GROUP_ID, useGroupLabel } from "../components/groupLabel";
 
 // =========================================================
 // SCREENSHOT PREVENTION FOR ALL PLATFORMS
@@ -338,6 +340,7 @@ const buildGroupRows = (list: any[]): GroupBlock[] => {
 
 export default function UserNotifications() {
   const router = useRouter();
+  const gl = useGroupLabel();
 
   // =========================================================
   // SCREENSHOT PREVENTION
@@ -791,10 +794,10 @@ export default function UserNotifications() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "800", letterSpacing: 1.5 }}>
-                          GROUP
+                          {HIDE_GROUP_ID ? "CHIT VALUE" : "GROUP"}
                         </Text>
                         <Text style={{ color: "white", fontSize: 24, fontWeight: "900" }} numberOfLines={1}>
-                          {group.code}
+                          {gl(group.code)}
                         </Text>
                       </View>
                       <View
@@ -936,7 +939,10 @@ export default function UserNotifications() {
                           </View>
 
                           {/* COUNTDOWN TIMER */}
-                          {item.auctionEndDate && item.auctionEndTime && (
+                          {item.locked && Number(item.startsAt) > 0 && (
+                            <StartLockBar startsAt={Number(item.startsAt)} onOpen={loadNotifications} />
+                          )}
+                          {!(item.locked && Number(item.startsAt) > 0) && item.auctionEndDate && item.auctionEndTime && (
                             <CountdownTimer
                               auctionEndDate={item.auctionEndDate}
                               auctionEndTime={item.auctionEndTime}

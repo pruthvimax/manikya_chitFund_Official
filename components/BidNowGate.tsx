@@ -22,6 +22,17 @@ import PageFooter from "./PageFooter";
 ========================================================= */
 
 const POLL_MS = 8000;
+
+// 3725 s -> "01:02:05" (with days when more than 24 h)
+const fmtLeft = (ms: number) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(t / 86400);
+  const h = Math.floor((t % 86400) / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = t % 60;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d > 0 ? `${d}d ` : ""}${p(h)}:${p(m)}:${p(sec)}`;
+};
 const BRAND = "#024e32";
 
 /** first web link in the message (https://..., meet.google.com/..., zoom.us/..., www....) */
@@ -58,6 +69,8 @@ export default function BidNowGate() {
 
   const [, setTick] = useState(0);
   const [storedUser, setStoredUser] = useState("");
+  // ticks every second while an auction is waiting for its start time
+  const [nowMs, setNowMs] = useState(Date.now());
 
   // the logged-in member (read again on every page change, so login / logout is noticed)
   useEffect(() => {
@@ -116,6 +129,8 @@ export default function BidNowGate() {
   // decided while rendering, so the cover and the page appear together
   const list: any[] = cache && cache.userid === userid ? cache.list : [];
   let closed: { message: string } | null = null;
+  let lockedAt = 0; // auction start (ms) while it has not started yet
+  let lockedText = "";
   if (onBidNow) {
     const ofGroup = list.filter(
       (n: any) =>
@@ -127,14 +142,87 @@ export default function BidNowGate() {
       ofGroup.find((n: any) => String(n.auctionEndDate) === endDate && String(n.auctionEndTime) === endTime) ||
       (!endDate || !endTime ? ofGroup[0] : null);
     if (match && match.bidNowEnabled === false) closed = { message: String(match.message || "") };
+    // admin set a start time and it has not come yet: the page and the link stay locked
+    if (match && match.locked && Number(match.startsAt) > 0) {
+      lockedAt = Number(match.startsAt);
+      lockedText = new Date(lockedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true });
+    }
   }
-  const showing = !!closed;
+  const locked = lockedAt > nowMs;
+  const justOpened = lockedAt > 0 && nowMs >= lockedAt;
+  const showing = !!closed || locked;
+
+  // clock for the countdown (only while waiting)
+  useEffect(() => {
+    if (!lockedAt) return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [lockedAt]);
+
+  // the moment the start time arrives: ask the server again (it now sends the link too)
+  useEffect(() => {
+    if (justOpened) refresh(true);
+  }, [justOpened, refresh]);
 
   // tells the member bottom navigation to show on this cover
   useEffect(() => {
     setBidNowCover(showing);
     return () => setBidNowCover(false);
   }, [showing]);
+
+  if (locked) {
+    return (
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          zIndex: 9990,
+          elevation: 40,
+          backgroundColor: "#F2F6F4",
+        }}
+      >
+        <View style={{ backgroundColor: "#013D27", paddingTop: (Platform.OS === "web" ? 14 : insets.top) + 10, paddingBottom: 14, paddingHorizontal: 16, flexDirection: "row", alignItems: "center" }}>
+          <TouchableOpacity
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/bidroom" as any))}
+            style={{ padding: 4, marginRight: 10 }}
+          >
+            <MaterialIcons name="arrow-back" size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "900" }}>Live Auction</Text>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120, alignItems: "center" }}>
+          <View style={{ width: "100%", maxWidth: 520, backgroundColor: "#FFFFFF", borderRadius: 20, padding: 22, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 10, elevation: 3 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: "#E7F5EE", alignItems: "center", justifyContent: "center" }}>
+              <MaterialIcons name="hourglass-top" size={36} color={BRAND} />
+            </View>
+            <Text style={{ fontSize: 21, fontWeight: "900", color: "#0F172A", marginTop: 14, textAlign: "center" }}>Auction not started yet</Text>
+            <Text style={{ fontSize: 13.5, color: "#475569", marginTop: 8, textAlign: "center", lineHeight: 20 }}>
+              Bidding opens on {lockedText}. This page opens by itself at that time.
+            </Text>
+            <View style={{ marginTop: 16, backgroundColor: "#FFF1CC", borderRadius: 12, paddingVertical: 10, paddingHorizontal: 22 }}>
+              <Text style={{ color: "#B45309", fontWeight: "900", fontSize: 24, letterSpacing: 1 }}>{fmtLeft(lockedAt - nowMs)}</Text>
+            </View>
+            <Text style={{ fontSize: 11, color: "#64748B", marginTop: 6 }}>time left to start</Text>
+            <View style={{ marginTop: 18, backgroundColor: "#FFF8E1", borderRadius: 12, padding: 12, width: "100%" }}>
+              <Text style={{ color: "#92400E", fontSize: 12.5, textAlign: "center" }}>
+                The video link is hidden until the auction starts.
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/bidroom" as any))}
+              style={{ marginTop: 18, paddingVertical: 8 }}
+            >
+              <Text style={{ color: BRAND, fontWeight: "800", fontSize: 13.5 }}>Back</Text>
+            </TouchableOpacity>
+          </View>
+          <PageFooter note="Live Auction" />
+        </ScrollView>
+      </View>
+    );
+  }
 
   if (!closed) return null;
 

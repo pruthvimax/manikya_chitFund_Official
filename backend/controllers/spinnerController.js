@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import SpinSession from "../models/SpinSession.js";
+import { expiredIdsFor } from "../utils/seenHide.js";
 import { emitSpinStart, emitToAll } from "../realtime/socket.js";
 import { notifyGroupMembers } from "../realtime/spinAnnounce.js";
 import {
   buildCandidates,
   findSession,
   getAuctionEnd,
+  isInAudience,
   isMemberOfGroup,
   isSpinnerKeyConfigured,
   isValidSpinnerKey,
@@ -289,7 +291,8 @@ export const startSpin = async (req, res) => {
           title: "Live spin is starting now!",
           body: `Group ${group.groupId}: open the app to watch the spin.`,
         },
-        `/spinnerLive?${q}`
+        `/spinnerLive?${q}`,
+        notification.audienceMemberIds
       ).catch((err) => console.error("SPIN START PUSH ERROR:", err?.message || err));
     } catch (err) {
       console.error("SPIN START PING ERROR:", err?.message || err);
@@ -323,7 +326,16 @@ export const getSpinnerState = async (req, res) => {
     const { notification, group } = found;
 
     const isAdmin = isValidSpinnerKey(req.headers["x-spinner-key"]);
-    if (!isAdmin && !isMemberOfGroup(group, req.query.userid)) {
+    if (
+      !isAdmin &&
+      (!isMemberOfGroup(group, req.query.userid) ||
+        !isInAudience(notification, req.query.userid))
+    ) {
+      return res.status(403).json({ success: false, message: "Not allowed" });
+    }
+
+    // the member saw this auction's result more than an hour ago: it is gone for him
+    if (!isAdmin && (await expiredIdsFor(req.query.userid)).has(String(notification._id))) {
       return res.status(403).json({ success: false, message: "Not allowed" });
     }
 

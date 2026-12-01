@@ -77,11 +77,14 @@ export const buildSpinMessage = (kind, { groupCode, spinDate, spinTime }) => {
 };
 
 /* push to every member of that group */
-export const notifyGroupMembers = async (groupMongoId, message, route = "/auctionroom") => {
+export const notifyGroupMembers = async (groupMongoId, message, route = "/auctionroom", onlyIds = []) => {
   const group = await Group.findById(groupMongoId).lean();
   if (!group) return 0;
 
-  const userids = (group.members || []).map((m) => String(m.memberId));
+  let userids = (group.members || []).map((m) => String(m.memberId));
+  // admin chose "Selected members" for this auction: only they get the push
+  const chosen = (onlyIds || []).map(String);
+  if (chosen.length > 0) userids = userids.filter((id) => chosen.includes(id));
   if (userids.length === 0) return 0;
 
   const tokens = await PushToken.find({ userid: { $in: userids } }).lean();

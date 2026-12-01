@@ -1,4 +1,5 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { markSeen } from "../components/auctionSeen";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
@@ -58,6 +59,11 @@ export default function SpinnerLive() {
     userid,
     enabled: Boolean(userid),
   });
+
+  // the member sees the finished spin result: the server starts its 1 hour
+  useEffect(() => {
+    if (state?.status === "completed" && state?.notificationId) markSeen(userid, state.notificationId);
+  }, [state?.status, state?.notificationId, userid]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();

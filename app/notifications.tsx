@@ -322,6 +322,39 @@ const parseEndMs = (date?: string, time?: string): number | null => {
   return Number.isNaN(ms) ? null : ms;
 };
 
+/* Countdown reminders before the auction START (same moments the phone gets a push).
+   They are built here from the auction itself, so they disappear on their own
+   when the auction ends - no Clear button needed. */
+const REMINDER_STAGES: { ms: number; text: string }[] = [
+  { ms: 24 * 3600000, text: "tomorrow" },
+  { ms: 2 * 3600000, text: "in 2 hours" },
+  { ms: 3600000, text: "in 1 hour" },
+  { ms: 30 * 60000, text: "in 30 minutes" },
+  { ms: 15 * 60000, text: "in 15 minutes" },
+  { ms: 10 * 60000, text: "in 10 minutes" },
+  { ms: 5 * 60000, text: "in 5 minutes" },
+  { ms: 3 * 60000, text: "in 3 minutes" },
+  { ms: 2 * 60000, text: "in 2 minutes" },
+  { ms: 60000, text: "in 1 minute" },
+  { ms: 50000, text: "in 50 seconds" },
+  { ms: 30000, text: "in 30 seconds" },
+  { ms: 10000, text: "in 10 seconds" },
+];
+
+const reminderTriggers = (startMs: number) => {
+  const list = REMINDER_STAGES.map((st) => ({ key: String(st.ms), at: startMs - st.ms, text: st.text }));
+  const day = new Date(startMs);
+  const today8 = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 8, 0, 0, 0).getTime();
+  if (today8 < startMs) list.push({ key: "today", at: today8, text: "today" });
+  return list;
+};
+
+const prettyClock = (time?: string) => {
+  const [h, m] = String(time || "").split(":").map((x) => parseInt(x, 10));
+  if (Number.isNaN(h) || Number.isNaN(m)) return String(time || "");
+  return `${String(h % 12 === 0 ? 12 : h % 12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
+
 // last payment-due / announcement cards per member (kept while the app is open: the page shows them at once)
 const moreFeedMem: Record<string, { dues: any[]; announcements: any[] }> = {};
 
@@ -777,7 +810,7 @@ export default function UserNotifications() {
   // when the member last opened / cleared this list (kept on this phone)
   const [prevOpenedAt, setPrevOpenedAt] = useState<number>(0);
   const [clearedAt, setClearedAt] = useState<number>(0);
-  const [, setTick] = useState(0);
+  const [tickN, setTick] = useState(0);
 
   /* ================= SESSION GUARD ================= */
   useEffect(() => {
@@ -1035,11 +1068,13 @@ export default function UserNotifications() {
           live && n.auctionEndDate && n.auctionEndTime
             ? { date: n.auctionEndDate, time: n.auctionEndTime }
             : undefined,
-        action: live ? "Open Bid Room" : "View result",
+        action: live ? "Open Bid Room" : n.resultHidden ? "Auction ended" : "View result",
         isNew: created > newAfter,
         go: () => {
           if (live) {
             router.push("/bidroom" as any);
+          } else if (n.resultHidden) {
+            // the member saw the result more than an hour ago: nothing to open
           } else {
             router.push({
               pathname: "/spinnerLive",
@@ -1053,6 +1088,40 @@ export default function UserNotifications() {
             } as any);
           }
         },
+      });
+    });
+
+    // countdown reminders (only while the auction is still on; gone after it ends)
+    notifications.forEach((n: any) => {
+      const startMs = parseEndMs(n.startDate, n.startTime);
+      const endMs = parseEndMs(n.auctionEndDate, n.auctionEndTime);
+      if (!startMs || !endMs || endMs <= nowMs) return;
+      const created = n.createdAt ? new Date(n.createdAt).getTime() : 0;
+      const code = n.groupId?.groupId || "N/A";
+      const when = prettyClock(n.startTime);
+      reminderTriggers(startMs).forEach((t) => {
+        // only moments that already happened, and not before the notification was created
+        if (t.at > nowMs || t.at < created) return;
+        const title =
+          t.key === "today"
+            ? `Auction is TODAY at ${when}`
+            : t.text === "tomorrow"
+            ? `Auction starts tomorrow at ${when}`
+            : `Auction starts ${t.text}`;
+        out.push({
+          key: `r-${n._id}-${t.key}`,
+          kind: "auction",
+          createdAt: t.at,
+          title: `${title} · ${groupPrefixed("Group ", code)}`,
+          message: `The auction starts on ${n.startDate} at ${when}. Get ready!`,
+          groupCode: code,
+          status: "REMINDER",
+          tone: "soon",
+          chips: [`Starts ${n.startDate} · ${when}`],
+          action: "Open Bid Room",
+          isNew: t.at > newAfter,
+          go: () => router.push("/bidroom" as any),
+        });
       });
     });
 
@@ -1167,7 +1236,7 @@ export default function UserNotifications() {
     return out
       .filter((it) => it.createdAt > clearedAt)
       .sort((a, b) => b.createdAt - a.createdAt);
-  }, [notifications, vacancies, spins, moreFeed, prevOpenedAt, clearedAt, userid, router, gl]);
+  }, [notifications, vacancies, spins, moreFeed, prevOpenedAt, clearedAt, userid, router, gl, tickN]);
 
   const counts = {
     all: feed.length,

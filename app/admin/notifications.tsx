@@ -37,6 +37,17 @@ export default function AdminNotification() {
   const [message, setMessage] = useState("");
   // Bid Now page switch for the notification being added / edited (ON = members can bid)
   const [bidNowEnabled, setBidNowEnabled] = useState(true);
+  // who sees this notification: every member of the group, or only ticked ones
+  const [audMode, setAudMode] = useState<"all" | "selected">("all");
+  const [audIds, setAudIds] = useState<string[]>([]);
+  const [grpMembers, setGrpMembers] = useState<any[]>([]);
+  const [grpMembersLoading, setGrpMembersLoading] = useState(false);
+  const [audSearch, setAudSearch] = useState("");
+  const [memPickerOpen, setMemPickerOpen] = useState(false);
+  // auction START (only for the countdown reminders sent to members)
+  const [startDate, setStartDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [startPicker, setStartPicker] = useState<null | "date" | "time">(null);
   const [editId, setEditId] = useState<string | null>(null);
 
   // =========================================================
@@ -285,6 +296,106 @@ export default function AdminNotification() {
     setPopupVisible(true);
   };
 
+  /* ===== members of the chosen group (for "Selected members") ===== */
+  useEffect(() => {
+    if (!groupId) {
+      setGrpMembers([]);
+      return;
+    }
+    let off = false;
+    setGrpMembersLoading(true);
+    fetch(`${BACKEND_URL}/notifications/group-members/${encodeURIComponent(groupId)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!off) setGrpMembers(Array.isArray(d) ? d : []);
+      })
+      .catch(() => {
+        if (!off) setGrpMembers([]);
+      })
+      .finally(() => {
+        if (!off) setGrpMembersLoading(false);
+      });
+    return () => {
+      off = true;
+    };
+  }, [groupId]);
+
+  const resetStart = () => {
+    setStartDate("");
+    setStartTime("");
+    setStartPicker(null);
+  };
+
+  // value shown inside the native start pickers
+  const startPickerValue = () => {
+    const d = new Date();
+    const dp = startDate.split("-").map(Number);
+    if (dp.length === 3 && dp.every((x) => !isNaN(x))) d.setFullYear(dp[2], dp[1] - 1, dp[0]);
+    const tp = startTime.split(":").map(Number);
+    if (tp.length === 2 && tp.every((x) => !isNaN(x))) d.setHours(tp[0], tp[1], 0, 0);
+    return d;
+  };
+
+  const onStartPicked = (event: any, picked?: Date) => {
+    const mode = startPicker;
+    if (Platform.OS === "android") setStartPicker(null);
+    if (event?.type === "dismissed" || !picked || !mode) return;
+    if (mode === "date") {
+      setStartDate(
+        `${String(picked.getDate()).padStart(2, "0")}-${String(picked.getMonth() + 1).padStart(2, "0")}-${picked.getFullYear()}`
+      );
+    } else {
+      setStartTime(`${String(picked.getHours()).padStart(2, "0")}:${String(picked.getMinutes()).padStart(2, "0")}`);
+    }
+  };
+
+  const renderStartPicker = () => {
+    if (!startPicker) return null;
+    if (Platform.OS === "web") {
+      const isDate = startPicker === "date";
+      return (
+        <View className="mt-2">
+          <input
+            type={isDate ? "date" : "time"}
+            value={
+              isDate
+                ? startDate.split("-").length === 3
+                  ? startDate.split("-").reverse().join("-")
+                  : ""
+                : startTime
+            }
+            onChange={(e: any) => {
+              const v = e.target.value;
+              if (!v) return;
+              if (isDate) setStartDate(v.split("-").reverse().join("-"));
+              else setStartTime(v);
+            }}
+            style={{ width: "100%", padding: "12px 16px", borderRadius: "12px", border: "1px solid #d1d5db", fontSize: "16px", backgroundColor: "white", color: "#1f2937", outline: "none" }}
+          />
+          <TouchableOpacity onPress={() => setStartPicker(null)} className="mt-2 bg-[#024e32] py-2 rounded-lg">
+            <Text className="text-white text-center font-semibold">Done</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+    return Platform.OS === "ios" ? (
+      <View className="mt-2 bg-white rounded-xl border border-gray-200 p-2">
+        <DateTimePicker value={startPickerValue()} mode={startPicker} display="spinner" onChange={onStartPicked} />
+        <TouchableOpacity onPress={() => setStartPicker(null)} className="bg-[#024e32] py-2 rounded-lg mt-2">
+          <Text className="text-white text-center font-semibold">Done</Text>
+        </TouchableOpacity>
+      </View>
+    ) : (
+      <DateTimePicker value={startPickerValue()} mode={startPicker} display="default" onChange={onStartPicked} />
+    );
+  };
+
+  const resetAudience = () => {
+    setAudMode("all");
+    setAudIds([]);
+    setAudSearch("");
+  };
+
   /* ================= SAVE ================= */
 
  const saveNotification = async () => {
@@ -318,6 +429,16 @@ export default function AdminNotification() {
     return;
   }
 
+  if ((startDate && !startTime) || (!startDate && startTime)) {
+    showPopup("warning", "⚠️ Start Date & Time", "Please choose both the start date and the start time, or clear both.");
+    return;
+  }
+
+  if (audMode === "selected" && audIds.length === 0) {
+    showPopup("warning", "⚠️ Select Members", "Please tick at least one member, or choose All members.");
+    return;
+  }
+
   showPopup(
     "confirm",
     editId
@@ -327,6 +448,8 @@ export default function AdminNotification() {
       editId ? "update" : "add"
     } this notification?\n\n` +
       `Group: ${selectedGroupLabel}\n` +
+      `Send to: ${audMode === "selected" ? `${audIds.length} selected member(s)` : "All members"}\n` +
+      `${startDate ? `Start: ${startDate} ${startTime} (reminders on)\n` : ""}` +
       `End Date: ${auctionEndDate}\n` +
       `End Time: ${auctionEndTime}\n` +
       `Message: ${message.trim()}`,
@@ -343,6 +466,9 @@ export default function AdminNotification() {
           maxBidAmount: maxBid,
           message: message.trim(),
           bidNowEnabled,
+          audienceMemberIds: audMode === "selected" ? audIds : [],
+          startDate,
+          startTime,
           winnerName: winnerName.trim(),
           winnerGroupId: winnerGroupId.trim(),
           winnerBidAmount: winnerBidAmount ? Number(winnerBidAmount) : 0,
@@ -429,6 +555,8 @@ export default function AdminNotification() {
         setMaxBidAmount("");
         setMessage("");
         setBidNowEnabled(true);
+        resetAudience();
+        resetStart();
         setWinnerName("");
         setWinnerGroupId("");
         setWinnerBidAmount("");
@@ -1481,6 +1609,7 @@ const handleWebDateChange = (
 const handleSelectGroup = (group: any) => {
   setGroupId(group._id);
   setSelectedGroupLabel(`Group ${group.groupId}`);
+  resetAudience();
 
   setDropdownVisible(false);
   setSearchQuery("");
@@ -1488,6 +1617,104 @@ const handleSelectGroup = (group: any) => {
   /* =========================================================
      RENDER SEARCHABLE DROPDOWN MODAL
   ========================================================= */
+
+  /* ===== pop-up: choose the members who see this notification ===== */
+  const renderMemberPicker = () => {
+    const q = audSearch.trim().toLowerCase();
+    const list = grpMembers.filter(
+      (m) => !q || String(m.name || "").toLowerCase().includes(q) || String(m.phone || "").includes(q)
+    );
+    const closePicker = () => {
+      setMemPickerOpen(false);
+      setAudSearch("");
+    };
+    return (
+      <Modal visible={memPickerOpen} transparent animationType="fade" onRequestClose={closePicker}>
+        <View className="flex-1 bg-black/50 justify-center items-center px-4">
+          <View className="bg-white rounded-2xl w-full max-w-md max-h-[80%] overflow-hidden shadow-2xl">
+            <View className="bg-[#024e32] px-5 py-4 flex-row items-center">
+              <TouchableOpacity onPress={closePicker}>
+                <MaterialIcons name="close" size={24} color="white" />
+              </TouchableOpacity>
+              <Text className="text-white text-lg font-bold ml-3">Select Members</Text>
+            </View>
+
+            <View className="px-4 pt-4 pb-2 border-b border-gray-200">
+              <View className="bg-gray-50 rounded-xl px-4 flex-row items-center border border-gray-200">
+                <MaterialIcons name="search" size={22} color="#6b7280" />
+                <TextInput
+                  placeholder="Search member name / phone"
+                  value={audSearch}
+                  onChangeText={setAudSearch}
+                  className="flex-1 py-3 px-2 text-base"
+                />
+                {audSearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setAudSearch("")}>
+                    <MaterialIcons name="close" size={20} color="#6b7280" />
+                  </TouchableOpacity>
+                )}
+              </View>
+              <View className="flex-row justify-between items-center mt-2">
+                <Text className="text-gray-500 text-xs">
+                  {audIds.length} of {grpMembers.length} selected
+                </Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    setAudIds(audIds.length === grpMembers.length ? [] : grpMembers.map((m) => String(m.userid)))
+                  }
+                >
+                  <Text className="text-[#024e32] font-bold text-sm">
+                    {audIds.length === grpMembers.length && grpMembers.length > 0 ? "Clear all" : "Select all"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {grpMembersLoading ? (
+              <ActivityIndicator style={{ margin: 24 }} color="#024e32" />
+            ) : (
+              <FlatList
+                data={list}
+                keyExtractor={(m: any) => String(m.userid)}
+                className="p-2"
+                keyboardShouldPersistTaps="handled"
+                ListEmptyComponent={<Text className="text-gray-400 text-center py-6">No members found</Text>}
+                renderItem={({ item: m }: any) => {
+                  const id = String(m.userid);
+                  const on = audIds.includes(id);
+                  return (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => setAudIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
+                      className={`px-4 py-3 rounded-xl mb-1 flex-row items-center ${on ? "bg-[#024e32]/10" : "bg-white"}`}
+                    >
+                      <View
+                        className={`w-5 h-5 rounded mr-3 items-center justify-center border-2 ${
+                          on ? "bg-[#024e32] border-[#024e32]" : "border-gray-400"
+                        }`}
+                      >
+                        {on && <MaterialIcons name="check" size={14} color="#fff" />}
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text className="text-gray-800">{m.name}</Text>
+                        {!!m.phone && <Text className="text-gray-400 text-xs">{m.phone}</Text>}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
+
+            <View className="p-3 border-t border-gray-200">
+              <TouchableOpacity onPress={closePicker} className="bg-[#024e32] py-3 rounded-xl" activeOpacity={0.8}>
+                <Text className="text-white text-center font-semibold">Done ({audIds.length} selected)</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
 
   const renderSearchableDropdown = () => (
     <Modal
@@ -1952,12 +2179,118 @@ const handleSelectGroup = (group: any) => {
                     onPress={() => {
                       setGroupId("");
                       setSelectedGroupLabel("Choose a group");
+                      resetAudience();
                     }}
                     className="mt-1 self-start"
                   >
                     <Text className="text-red-500 text-xs">Clear selection</Text>
                   </TouchableOpacity>
                 )}
+              </View>
+
+              {/* WHO CAN SEE THIS NOTIFICATION */}
+              {!!groupId && (
+                <View className="mb-4">
+                  <Text className="text-gray-700 font-medium mb-2">
+                    Who can see this?
+                  </Text>
+                  <View className="flex-row bg-gray-100 rounded-xl p-1">
+                    {(["all", "selected"] as const).map((m) => (
+                      <TouchableOpacity
+                        key={m}
+                        onPress={() => {
+                          setAudMode(m);
+                          if (m === "selected") setMemPickerOpen(true);
+                        }}
+                        activeOpacity={0.8}
+                        className={`flex-1 py-2.5 rounded-lg ${audMode === m ? "bg-[#024e32]" : ""}`}
+                      >
+                        <Text className={`text-center text-sm ${audMode === m ? "text-white font-bold" : "text-gray-600"}`}>
+                          {m === "all" ? "All members" : "Selected members"}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {audMode === "all" ? (
+                    <Text className="text-xs mt-2 text-amber-800 bg-amber-50 rounded-lg p-2">
+                      {grpMembersLoading ? "Loading members..." : `All ${grpMembers.length} members of this group will get this notification, Bid Now and Bid Room.`}
+                    </Text>
+                  ) : (
+                    <View className="mt-3">
+                      <TouchableOpacity
+                        onPress={() => setMemPickerOpen(true)}
+                        className="border border-gray-300 px-4 py-3 rounded-xl bg-white flex-row justify-between items-center"
+                        activeOpacity={0.7}
+                      >
+                        <View className="flex-row items-center flex-1">
+                          <MaterialIcons name="people" size={20} color="#6b7280" />
+                          <Text className={`ml-2 flex-1 ${audIds.length ? "text-gray-800" : "text-gray-400"}`}>
+                            {audIds.length ? `${audIds.length} of ${grpMembers.length} members selected` : "Choose members"}
+                          </Text>
+                        </View>
+                        <MaterialIcons name="arrow-drop-down" size={24} color="#6b7280" />
+                      </TouchableOpacity>
+
+                      {audIds.length > 0 && (
+                        <View className="flex-row flex-wrap mt-2">
+                          {audIds.map((id) => {
+                            const m = grpMembers.find((x) => String(x.userid) === id);
+                            return (
+                              <TouchableOpacity
+                                key={id}
+                                onPress={() => setAudIds((prev) => prev.filter((x) => x !== id))}
+                                className="flex-row items-center bg-emerald-50 rounded-full px-3 py-1 mr-2 mb-2"
+                              >
+                                <Text className="text-[#024e32] text-xs font-bold">{m?.name || id}</Text>
+                                <MaterialIcons name="close" size={14} color="#024e32" style={{ marginLeft: 4 }} />
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      )}
+
+                      <Text className="text-xs mt-1 text-amber-800 bg-amber-50 rounded-lg p-2">
+                        Only the chosen members will see this notification, Bid Now, Bid Room, the Meet link and the winner result.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {/* AUCTION START (optional, for member reminders) */}
+              <View className="mb-4">
+                <Text className="text-gray-700 font-medium mb-2">
+                  Auction Start Date &amp; Time
+                  <Text className="text-gray-400 text-xs font-normal ml-1"> (optional)</Text>
+                </Text>
+                <View className="flex-row">
+                  <TouchableOpacity
+                    onPress={() => setStartPicker(startPicker === "date" ? null : "date")}
+                    className="flex-1 mr-2 border border-gray-300 px-4 py-3 rounded-xl bg-white flex-row justify-between items-center"
+                    activeOpacity={0.7}
+                  >
+                    <Text className={startDate ? "text-gray-800" : "text-gray-400"}>{startDate || "DD-MM-YYYY"}</Text>
+                    <MaterialIcons name="calendar-today" size={20} color="#6b7280" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setStartPicker(startPicker === "time" ? null : "time")}
+                    className="flex-1 border border-gray-300 px-4 py-3 rounded-xl bg-white flex-row justify-between items-center"
+                    activeOpacity={0.7}
+                  >
+                    <Text className={startTime ? "text-gray-800" : "text-gray-400"}>{startTime || "HH:MM"}</Text>
+                    <MaterialIcons name="access-time" size={20} color="#6b7280" />
+                  </TouchableOpacity>
+                </View>
+                {renderStartPicker()}
+                {!!(startDate || startTime) && (
+                  <TouchableOpacity onPress={resetStart} className="mt-1 self-start">
+                    <Text className="text-red-500 text-xs">Clear start</Text>
+                  </TouchableOpacity>
+                )}
+                <Text className="text-xs mt-2 text-emerald-900 bg-emerald-50 rounded-lg p-2">
+                  Members get reminders before the start: 1 day, Today 8:00 AM, 2 hrs, 1 hr, 30, 15, 10, 5, 3, 2, 1 min, 50, 30 and 10 sec. Only the members chosen above get them. Leave empty for no reminders.
+                </Text>
               </View>
 
               {/* AUCTION END DATE INPUT */}
@@ -2102,6 +2435,8 @@ const handleSelectGroup = (group: any) => {
                     setMaxBidAmount("");
                     setMessage("");
                     setBidNowEnabled(true);
+                    resetAudience();
+                    resetStart();
                     setWinnerName("");
                     setWinnerGroupId("");
                     setWinnerBidAmount("");
@@ -2401,6 +2736,12 @@ const handleSelectGroup = (group: any) => {
                             setMaxBidAmount(item.maxBidAmount != null ? String(item.maxBidAmount) : "");
                             setMessage(item.message);
                             setBidNowEnabled(item.bidNowEnabled !== false);
+                            setAudIds(Array.isArray(item.audienceMemberIds) ? item.audienceMemberIds.map(String) : []);
+                            setAudMode(Array.isArray(item.audienceMemberIds) && item.audienceMemberIds.length > 0 ? "selected" : "all");
+                            setAudSearch("");
+                            setStartDate(item.startDate || "");
+                            setStartTime(item.startTime || "");
+                            setStartPicker(null);
                             setWinnerName(item.winnerName || "");
                             setWinnerGroupId(item.winnerGroupId || "");
                             setWinnerBidAmount(item.winnerBidAmount ? String(item.winnerBidAmount) : "");
@@ -2433,6 +2774,7 @@ const handleSelectGroup = (group: any) => {
       </ScrollView>
 
       {renderSearchableDropdown()}
+      {renderMemberPicker()}
       {renderPopup()}
       {renderWinnerModal()}
 

@@ -1,6 +1,7 @@
 import Group from "../models/Group.js";
 import Vacancy from "../models/Vacancy.js";
 import PushToken from "../models/PushToken.js";
+import { lockView } from "../utils/startLock.js";
 
 /* =========================================================
    PUSH NOTIFICATIONS (phone shows a notification + icon number
@@ -77,7 +78,10 @@ export const notifyNewNotification = async (data) => {
   const group = await Group.findById(data.groupId).lean();
   if (!group) return;
 
-  const userids = (group.members || []).map((m) => String(m.memberId));
+  let userids = (group.members || []).map((m) => String(m.memberId));
+  // admin chose "Selected members": only those members get the phone alert
+  const chosen = (data.audienceMemberIds || []).map(String);
+  if (chosen.length > 0) userids = userids.filter((id) => chosen.includes(id));
   if (userids.length === 0) return;
 
   const tokens = await PushToken.find({ userid: { $in: userids } }).lean();
@@ -85,7 +89,7 @@ export const notifyNewNotification = async (data) => {
   await sendPush(tokens, {
     title: `Group ${group.groupId} - new auction`,
     body: data.message
-      ? String(data.message).slice(0, 120)
+      ? String(lockView(data).message).slice(0, 120)
       : "A new auction notification has been added.",
     data: { route: "/auctionroom" },
   });

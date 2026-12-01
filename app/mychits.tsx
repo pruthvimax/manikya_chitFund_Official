@@ -19,6 +19,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import BACKEND_URL from "../config";
+import { markSeen } from "../components/auctionSeen";
 import {
   cacheGet,
   cacheSet,
@@ -907,7 +908,7 @@ export default function MyChits() {
       // list, instead of one after the other.
       const notificationsPromise = (async () => {
         try {
-          const nRes = await fetch(`${BACKEND_URL}/notifications`);
+          const nRes = await fetch(`${BACKEND_URL}/notifications?userid=${encodeURIComponent(String(uid))}`);
           const nData = await nRes.json();
           return Array.isArray(nData) ? nData : [];
         } catch {
@@ -1208,6 +1209,14 @@ export default function MyChits() {
       return;
     }
 
+    if (a.locked && Number(a.startsAt) > Date.now()) {
+      Alert.alert(
+        "Auction not started yet",
+        `Bidding opens on ${new Date(Number(a.startsAt)).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true })}.`
+      );
+      return;
+    }
+
     router.push({
       pathname: "/bidnow",
       params: {
@@ -1265,6 +1274,8 @@ export default function MyChits() {
 
   /* ================= HISTORY -> winner + that auction's bids ================= */
   const openResultHistory = async (chit: any) => {
+    // the member sees these results now: the server starts the 1 hour for each
+    (chit.resultHistory || []).forEach((a: any) => markSeen(userid, a?._id));
     setHistoryChit(chit);
     setHistoryRows([]);
     setHistoryVisible(true);

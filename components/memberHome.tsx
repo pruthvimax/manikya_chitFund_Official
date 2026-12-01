@@ -6,6 +6,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import BACKEND_URL from "../config";
 import { memberRowDividend } from "./memberDividend";
 import { groupLabel, useGroupLabel } from "./groupLabel";
+import StartLockBar from "./StartLock";
 
 // =========================================================
 // NEW MENU-PAGE PARTS (hero, stat cards, live auctions).
@@ -133,7 +134,7 @@ export function useHomeChitsData(userid: string | null, enabled: boolean) {
 
         let notifications: any[] = [];
         try {
-          const nRes = await fetch(`${BACKEND_URL}/notifications`);
+          const nRes = await fetch(`${BACKEND_URL}/notifications?userid=${encodeURIComponent(String(userid))}`);
           const nData = await nRes.json();
           notifications = Array.isArray(nData) ? nData : [];
         } catch {}
@@ -191,6 +192,8 @@ export function useHomeChitsData(userid: string | null, enabled: boolean) {
                   minBidAmount: Number(latest.minBidAmount || 0),
                   auctionEndDate: latest.auctionEndDate || "",
                   auctionEndTime: latest.auctionEndTime || "",
+                  // admin set a start time that has not come yet
+                  startsAt: latest.locked ? Number(latest.startsAt) || 0 : 0,
                 });
               }
             } catch (e) {
@@ -711,7 +714,11 @@ export function LiveAuctionsSection({
                       <Text style={{ color: "#15803d", fontSize: 8, fontWeight: "800", letterSpacing: 0.4 }}>LIVE</Text>
                     </View>
                   </View>
-                  <AuctionCountdown endDate={a.auctionEndDate} endTime={a.auctionEndTime} />
+                  {a.startsAt > Date.now() ? (
+                    <StartLockBar startsAt={a.startsAt} compact />
+                  ) : (
+                    <AuctionCountdown endDate={a.auctionEndDate} endTime={a.auctionEndTime} />
+                  )}
                   <Text style={{ color: "#94a3b8", fontSize: 9, fontWeight: "600" }}>MIN BID</Text>
                   <Text style={{ color: "#334155", fontSize: 10.5, fontWeight: "700", marginBottom: 6 }}>
                     {formatINR(a.minBidAmount)}
@@ -722,8 +729,8 @@ export function LiveAuctionsSection({
                   </Text>
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={() => openBidNow(a)}
-                    style={{ backgroundColor: PALETTE.brand, borderRadius: 999, paddingVertical: 6, alignItems: "center" }}
+                    onPress={() => (a.startsAt > Date.now() ? undefined : openBidNow(a))}
+                    style={{ backgroundColor: a.startsAt > Date.now() ? "#cbd5e1" : PALETTE.brand, borderRadius: 999, paddingVertical: 6, alignItems: "center" }}
                   >
                     <Text style={{ color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 0.3 }}>Bid Now →</Text>
                   </TouchableOpacity>

@@ -1,4 +1,5 @@
 import Group from "../models/Group.js";
+import { expiredIdsFor } from "../utils/seenHide.js";
 import Notification from "../models/Notification.js";
 import SpinAnnouncement from "../models/SpinAnnouncement.js";
 import {
@@ -171,7 +172,7 @@ export const announceSpin = async (req, res) => {
       spinDate,
       spinTime,
     });
-    const notified = await notifyGroupMembers(group._id, message);
+    const notified = await notifyGroupMembers(group._id, message, undefined, notification.audienceMemberIds);
 
     doc.notifiedCount = notified;
     await doc.save();
@@ -216,15 +217,25 @@ export const getMemberSpinAnnouncements = async (req, res) => {
     const notes = await Notification.find({
       _id: { $in: list.map((a) => a.notificationId) },
     })
-      .select("auctionEndDate auctionEndTime")
+      .select("auctionEndDate auctionEndTime audienceMemberIds")
       .lean();
     const noteMap = {};
     notes.forEach((n) => {
       noteMap[String(n._id)] = n;
     });
 
+    // auctions this member saw more than an hour ago are gone from his list
+    const gone = await expiredIdsFor(userid);
+
+    // "Selected members" auctions: only the chosen members see the spin in their list
+    const visible = list.filter((a) => {
+      if (gone.has(String(a.notificationId))) return false;
+      const ids = (noteMap[String(a.notificationId)]?.audienceMemberIds || []).map(String);
+      return ids.length === 0 || ids.includes(userid);
+    });
+
     return res.json(
-      list.map((a) => ({
+      visible.map((a) => ({
         id: String(a._id),
         groupMongoId: String(a.groupMongoId),
         groupCode: a.groupCode,
