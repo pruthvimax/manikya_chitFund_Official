@@ -63,6 +63,11 @@ const notificationSchema = new mongoose.Schema(
     // empty list = every member of the group (as always)
     // list of member userids = only those members see this notification,
     // its Bid Now / Bid Room, the Meet link and the winner result.
+    // Meet spin panel: groupMemberIds the admin put on the wheel by hand
+    // (empty = wheel is filled from Bid records as always)
+    meetSpinIds: { type: [String], default: [] },
+    meetSpinBid: { type: Number, default: 0 },
+
     audienceMemberIds: {
       type: [String],
       default: [],

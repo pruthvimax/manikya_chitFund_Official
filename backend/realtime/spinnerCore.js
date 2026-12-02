@@ -248,6 +248,60 @@ export const selectCandidatePool = (bids, maxBidAmount) => {
   return { pool: unique, usedFallback, topBidAmount };
 };
 
+/* ---------- Meet spin panel (admin picks the wheel by hand) ---------- */
+
+// groupMemberIds that already won an earlier auction of this group
+export const previousWinnerSet = async (notification, group) => {
+  const previous = await Notification.find(
+    {
+      groupId: group._id,
+      _id: { $ne: notification._id },
+      winnerGroupId: { $exists: true, $ne: "" },
+    },
+    { winnerGroupId: 1 }
+  ).lean();
+  return new Set(previous.map((n) => String(n.winnerGroupId).trim()));
+};
+
+const buildManualCandidates = async (notification, group) => {
+  const picked = new Set((notification.meetSpinIds || []).map(String));
+  const previousWinnerIds = await previousWinnerSet(notification, group);
+
+  const seats = (group.members || []).filter(
+    (m) =>
+      picked.has(String(m.groupMemberId)) &&
+      !previousWinnerIds.has(String(m.groupMemberId).trim())
+  );
+
+  const members = await Member.find(
+    { userid: { $in: [...new Set(seats.map((m) => String(m.memberId)))] } },
+    { userid: 1, username: 1 }
+  ).lean();
+  const nameById = {};
+  members.forEach((m) => {
+    nameById[String(m.userid)] = m.username || "";
+  });
+
+  const candidates = seats
+    .map((m) => ({
+      memberId: String(m.memberId),
+      groupMemberId: String(m.groupMemberId),
+      memberName: nameById[String(m.memberId)] || "",
+      bidAmount: Number(notification.meetSpinBid) || 0,
+      bidTime: null,
+    }))
+    .sort((a, b) =>
+      a.groupMemberId.localeCompare(b.groupMemberId, undefined, { numeric: true })
+    );
+
+  return {
+    candidates,
+    usedFallback: false,
+    topBidAmount: Number(notification.meetSpinBid) || 0,
+    totalBids: 0,
+  };
+};
+
 /*
   Reads trusted database records and returns the spinner candidates.
   Re-checks the existing "previous winner cannot bid again" rule and
@@ -255,6 +309,9 @@ export const selectCandidatePool = (bids, maxBidAmount) => {
   added by the admin).
 */
 export const buildCandidates = async (notification, group) => {
+  if ((notification.meetSpinIds || []).length > 0) {
+    return buildManualCandidates(notification, group);
+  }
   const bids = await Bid.find({
     groupId: String(group.groupId),
     auctionDate: String(notification.auctionEndDate || "").trim(),
@@ -382,6 +439,7 @@ export const toAdminState = (session) => ({
   // the admin may see the winner's name
   winner: {
     groupMemberId: session.winner.groupMemberId,
+    memberId: session.winner.memberId || "", // admin only: fills the Add Winner form
     memberName: session.winner.memberName || "",
     bidAmount: session.winner.bidAmount || 0,
     isWinner: false,

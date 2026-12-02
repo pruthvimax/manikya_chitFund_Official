@@ -1,6 +1,8 @@
 import express from "express";
 import {
+  getMeetMembers,
   getSpinnerCandidates,
+  saveMeetPanel,
   getSpinnerState,
   requireSpinnerAdmin,
   startSpin,
@@ -17,6 +19,10 @@ const router = express.Router();
 /* ================= ADMIN (needs x-spinner-key header) ================= */
 router.get("/candidates", requireSpinnerAdmin, getSpinnerCandidates);
 router.post("/start", requireSpinnerAdmin, startSpin);
+
+/* Meet auctions: admin ticks who goes on the wheel */
+router.get("/meet-members", requireSpinnerAdmin, getMeetMembers);
+router.post("/meet-panel", requireSpinnerAdmin, saveMeetPanel);
 
 /* "Spin starts at ..." notification + reminders (admin) */
 router.get("/announce", requireSpinnerAdmin, getSpinAnnouncement);

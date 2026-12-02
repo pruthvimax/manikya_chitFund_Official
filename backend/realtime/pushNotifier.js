@@ -2,6 +2,7 @@ import Group from "../models/Group.js";
 import Vacancy from "../models/Vacancy.js";
 import PushToken from "../models/PushToken.js";
 import { lockView } from "../utils/startLock.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 
 /* =========================================================
    PUSH NOTIFICATIONS (phone shows a notification + icon number
@@ -87,7 +88,7 @@ export const notifyNewNotification = async (data) => {
   const tokens = await PushToken.find({ userid: { $in: userids } }).lean();
 
   await sendPush(tokens, {
-    title: `Group ${group.groupId} - new auction`,
+    title: `${await memberGroupLabel(group.groupId, group.chitId)} - new auction`,
     body: data.message
       ? String(lockView(data).message).slice(0, 120)
       : "A new auction notification has been added.",
@@ -130,7 +131,7 @@ export const notifyNewVacancy = async (vacancy) => {
 
   await sendPush(tokens, {
     title: "New vacancy available",
-    body: `Group ${vacancy.groupId} has seats open. Tap to view.`,
+    body: `${await memberGroupLabel(vacancy.groupId, vacancy.chitId)} has seats open. Tap to view.`,
     data: { route: "/vacancy" },
   });
 };

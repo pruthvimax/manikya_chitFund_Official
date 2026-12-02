@@ -22,6 +22,7 @@ import { sendPush } from "../realtime/pushNotifier.js";
 import { emitToAll } from "../realtime/socket.js";
 import { computeMemberPenalty } from "../utils/penaltyCalculator.js";
 import { memberDividend } from "../utils/memberDividend.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 
 /* =========================================================
    ADMIN "MORE" PAGE (12 features)  ->  /api/more/*
@@ -151,7 +152,8 @@ const empKeyOf = (p) => {
 };
 
 /* one payment card, written at the moment the reminder is sent (kept until the member clears it) */
-const reminderCard = (r) => {
+const reminderCard = (r, who = "") => {
+  const label = who || `Group ${r.groupId}`;
   const today = todayStartIST();
   const overdue = r.status === "overdue";
   const dueText = dateText(r.oldest);
@@ -162,8 +164,8 @@ const reminderCard = (r) => {
   const parts =
     overdue && r.overduePenalty > 0 ? ` (installment ${inr(r.overdueInstallment)} + penalty ${inr(r.overduePenalty)})` : "";
   const sentence = overdue
-    ? `Group ${r.groupId}: ${inr(amount)} is due${parts}. Payment was due on ${dueText} (${days} day${days === 1 ? "" : "s"} ago${r.overdueMonths > 1 ? `, ${r.overdueMonths} months pending` : ""}). Please pay at the earliest.`
-    : `Group ${r.groupId}: your installment of ${inr(amount)} is due on ${dueText} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}). Please keep the payment ready.`;
+    ? `${label}: ${inr(amount)} is due${parts}. Payment was due on ${dueText} (${days} day${days === 1 ? "" : "s"} ago${r.overdueMonths > 1 ? `, ${r.overdueMonths} months pending` : ""}). Please pay at the earliest.`
+    : `${label}: your installment of ${inr(amount)} is due on ${dueText} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}). Please keep the payment ready.`;
   return {
     groupId: r.groupId,
     groupMemberId: r.groupMemberId,
@@ -295,6 +297,10 @@ export const sendReminders = async (req, res) => {
       byMember.get(i.memberId).push(i);
     });
 
+    // what members see instead of the Group ID (chit value unless the admin switch is ON)
+    const whoBy = {};
+    for (const gid of new Set(items.map((i) => i.groupId))) whoBy[gid] = await memberGroupLabel(gid);
+
     const tokens = await PushToken.find({ userid: { $in: Array.from(byMember.keys()) } }).lean();
     const tokensBy = new Map();
     tokens.forEach((t) => {
@@ -309,7 +315,7 @@ export const sendReminders = async (req, res) => {
       Array.from(byMember.entries()).map(([memberId, list]) => ({
         memberId,
         sentAt,
-        items: list.map((i) => reminderCard(i)),
+        items: list.map((i) => reminderCard(i, whoBy[i.groupId])),
       }))
     );
     pingBell();
@@ -322,7 +328,7 @@ export const sendReminders = async (req, res) => {
         const anyOverdue = list.some((i) => i.status === "overdue");
         const lines = list
           .slice(0, 2)
-          .map((i) => `Group ${i.groupId}: ${inr(i.pending)} ${i.status === "overdue" ? "overdue since" : "due on"} ${dateText(i.oldest)}`);
+          .map((i) => `${whoBy[i.groupId]}: ${inr(i.pending)} ${i.status === "overdue" ? "overdue since" : "due on"} ${dateText(i.oldest)}`);
         const more = list.length > 2 ? ` +${list.length - 2} more group${list.length - 2 === 1 ? "" : "s"}` : "";
         try {
           await sendPush(tokensBy.get(id), {

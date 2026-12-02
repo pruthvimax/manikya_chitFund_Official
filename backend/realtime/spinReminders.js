@@ -2,6 +2,7 @@ import Notification from "../models/Notification.js";
 import SpinAnnouncement from "../models/SpinAnnouncement.js";
 import { findSession } from "./spinnerCore.js";
 import { buildSpinMessage, notifyGroupMembers } from "./spinAnnounce.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 
 /* =========================================================
    SPIN REMINDER WORKER
@@ -74,7 +75,7 @@ const tick = async () => {
           const note = await Notification.findById(a.notificationId).select("audienceMemberIds").lean();
           await notifyGroupMembers(
             a.groupMongoId,
-            buildSpinMessage(imminent.kind, info),
+            buildSpinMessage(imminent.kind, { ...info, who: await memberGroupLabel(a.groupCode) }),
             undefined,
             note?.audienceMemberIds
           );

@@ -2,6 +2,7 @@ import Group from "../models/Group.js";
 import PushToken from "../models/PushToken.js";
 import PaymentNotice from "../models/PaymentNotice.js";
 import { sendPush } from "./pushNotifier.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 import { emitToAll } from "./socket.js";
 
 /* =========================================================
@@ -59,7 +60,7 @@ async function notify(groupCode, groupMemberId, body) {
 
   const title = `Payment received · ${inr(amount)}`;
   const text =
-    `We received ${inr(amount)} ${isPenalty ? "penalty" : "installment"} for Group ${groupCode} ` +
+    `We received ${inr(amount)} ${isPenalty ? "penalty" : "installment"} for ${await memberGroupLabel(groupCode, group?.chitId)} ` +
     `(${mode}). Collected by ${by}. Thank you!`;
 
   await PaymentNotice.create({

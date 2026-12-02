@@ -46,7 +46,8 @@ export const prettySpinTime = (timeString) => {
 };
 
 /* the ready-made messages */
-export const buildSpinMessage = (kind, { groupCode, spinDate, spinTime }) => {
+export const buildSpinMessage = (kind, { groupCode, spinDate, spinTime, who }) => {
+  const label = who || `Group ${groupCode}`; // who = what members see (chit value) when the admin hides Group ID
   const date = prettySpinDate(spinDate);
   const time = prettySpinTime(spinTime);
 
@@ -61,17 +62,17 @@ export const buildSpinMessage = (kind, { groupCode, spinDate, spinTime }) => {
   if (kind === "s30" || kind === "m1") {
     return {
       title: `Spin starts in ${LEFT_TEXT[kind]}!`,
-      body: `Group ${groupCode}: the live spin begins at ${time}. Open the app now.`,
+      body: `${label}: the live spin begins at ${time}. Open the app now.`,
     };
   }
   if (LEFT_TEXT[kind]) {
     return {
       title: `Spin starts in ${LEFT_TEXT[kind]}`,
-      body: `Group ${groupCode}: the live spin begins at ${time}. Get ready!`,
+      body: `${label}: the live spin begins at ${time}. Get ready!`,
     };
   }
   return {
-    title: `Group ${groupCode} - live spin scheduled`,
+    title: `${label} - live spin scheduled`,
     body: `The live spin will start on ${date} at ${time}. Be ready!`,
   };
 };

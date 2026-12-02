@@ -1,8 +1,11 @@
 import crypto from "crypto";
 import SpinSession from "../models/SpinSession.js";
+import Member from "../models/Member.js";
+import Notification from "../models/Notification.js";
 import { expiredIdsFor } from "../utils/seenHide.js";
 import { emitSpinStart, emitToAll } from "../realtime/socket.js";
 import { notifyGroupMembers } from "../realtime/spinAnnounce.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 import {
   buildCandidates,
   findSession,
@@ -13,6 +16,7 @@ import {
   isValidSpinnerKey,
   loadAuction,
   loadResultExtras,
+  previousWinnerSet,
   toAdminState,
   toPublicState,
 } from "../realtime/spinnerCore.js";
@@ -289,7 +293,7 @@ export const startSpin = async (req, res) => {
         group._id,
         {
           title: "Live spin is starting now!",
-          body: `Group ${group.groupId}: open the app to watch the spin.`,
+          body: `${await memberGroupLabel(group.groupId, group.chitId)}: open the app to watch the spin.`,
         },
         `/spinnerLive?${q}`,
         notification.audienceMemberIds
@@ -363,6 +367,95 @@ export const getSpinnerState = async (req, res) => {
     });
   } catch (err) {
     console.error("❌ SPINNER STATE ERROR:", err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+/* =========================================================
+   MEET SPIN PANEL (admin)
+   GET  /api/spinner/meet-members?notificationId=...
+   POST /api/spinner/meet-panel  { notificationId, ids:[groupMemberId], bid }
+   The list is the notification's audience: only the selected members,
+   or every member of the group when none were selected.
+========================================================= */
+export const getMeetMembers = async (req, res) => {
+  try {
+    const found = await loadAuction(req.query);
+    if (!found) {
+      return res.status(404).json({ success: false, message: "Auction not found" });
+    }
+    const { notification, group } = found;
+
+    const won = await previousWinnerSet(notification, group);
+    const seats = (group.members || []).filter((m) => m.groupMemberId);
+    const people = await Member.find(
+      { userid: { $in: [...new Set(seats.map((m) => String(m.memberId)))] } },
+      { userid: 1, username: 1, phone: 1 }
+    ).lean();
+    const byId = {};
+    people.forEach((p) => {
+      byId[String(p.userid)] = p;
+    });
+
+    const members = seats
+      .map((m) => ({
+        memberId: String(m.memberId),
+        groupMemberId: String(m.groupMemberId),
+        memberName: byId[String(m.memberId)]?.username || "",
+        phone: byId[String(m.memberId)]?.phone || "",
+        previousWinner: won.has(String(m.groupMemberId).trim()),
+        inAudience: isInAudience(notification, m.memberId),
+      }))
+      .sort((a, b) =>
+        a.groupMemberId.localeCompare(b.groupMemberId, undefined, { numeric: true })
+      );
+
+    return res.json({
+      success: true,
+      selectedOnly: (notification.audienceMemberIds || []).length > 0,
+      selectedIds: (notification.meetSpinIds || []).map(String),
+      bid: Number(notification.meetSpinBid) || 0,
+      locked: Boolean(await findSession(notification._id)),
+      members,
+    });
+  } catch (err) {
+    console.error("MEET MEMBERS ERROR:", err);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+export const saveMeetPanel = async (req, res) => {
+  try {
+    const found = await loadAuction(req.body);
+    if (!found) {
+      return res.status(404).json({ success: false, message: "Auction not found" });
+    }
+    const { notification, group } = found;
+
+    if (await findSession(notification._id)) {
+      return res.status(409).json({ success: false, message: "This auction has already been spun." });
+    }
+
+    const won = await previousWinnerSet(notification, group);
+    const allowed = new Set(
+      (group.members || [])
+        .filter(
+          (m) => m.groupMemberId && !won.has(String(m.groupMemberId).trim())
+        )
+        .map((m) => String(m.groupMemberId))
+    );
+    const ids = [
+      ...new Set((Array.isArray(req.body.ids) ? req.body.ids : []).map((x) => String(x).trim())),
+    ].filter((x) => allowed.has(x));
+    const bid = Math.max(0, Number(req.body.bid) || 0);
+
+    await Notification.updateOne(
+      { _id: notification._id },
+      { $set: { meetSpinIds: ids, meetSpinBid: bid } }
+    );
+    return res.json({ success: true, count: ids.length });
+  } catch (err) {
+    console.error("MEET PANEL SAVE ERROR:", err);
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };

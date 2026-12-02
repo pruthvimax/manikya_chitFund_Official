@@ -8,6 +8,7 @@ import { sendPush } from "../realtime/pushNotifier.js";
 import { emitToAll } from "../realtime/socket.js";
 import { ADVANCE_TAG, planApplications, planTrim } from "../utils/advanceMath.js";
 import { memberDividend, plansForMember } from "../utils/memberDividend.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 
 /* =========================================================
    ADVANCE (extra amount)  ->  /api/advance
@@ -101,7 +102,7 @@ const applyAdvances = async (groupCode) => {
       await tell(
         adv.userid,
         `Advance added · ${inr(a.take)}`,
-        `${inr(a.take)} from your advance was added to Month ${a.monthIndex} of Group ${groupCode}. ` +
+        `${inr(a.take)} from your advance was added to Month ${a.monthIndex} of ${await memberGroupLabel(groupCode)}. ` +
           (a.pendingAfter > 0 ? `You now pay ${inr(a.pendingAfter)} for that month.` : "That month is now fully paid.")
       );
     }
@@ -206,7 +207,7 @@ export const createAdvance = async (req, res) => {
       await tell(
         seat.memberId,
         `Advance received · ${inr(extra)}`,
-        `We received an extra ${inr(extra)} for Group ${groupId}. It is saved as your advance and will be added to your next month's installment automatically. Collected by ${employeeName || "our employee"}.`
+        `We received an extra ${inr(extra)} for ${await memberGroupLabel(groupId)}. It is saved as your advance and will be added to your next month's installment automatically. Collected by ${employeeName || "our employee"}.`
       );
 
       const applied = await applyAdvances(String(groupId)); // right away, if the next month already exists

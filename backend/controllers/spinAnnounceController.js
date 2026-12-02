@@ -8,6 +8,7 @@ import {
   getAuctionEnd,
   loadAuction,
 } from "../realtime/spinnerCore.js";
+import { memberGroupLabel } from "../utils/memberGroupLabel.js";
 import {
   buildSpinMessage,
   notifyGroupMembers,
@@ -171,6 +172,7 @@ export const announceSpin = async (req, res) => {
       groupCode: doc.groupCode,
       spinDate,
       spinTime,
+      who: await memberGroupLabel(doc.groupCode, group.chitId),
     });
     const notified = await notifyGroupMembers(group._id, message, undefined, notification.audienceMemberIds);
 
