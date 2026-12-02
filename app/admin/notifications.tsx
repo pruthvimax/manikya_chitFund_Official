@@ -147,6 +147,7 @@ export default function AdminNotification() {
   const [modalWinnerBidAmount, setModalWinnerBidAmount] = useState("");
   const [savingWinner, setSavingWinner] = useState(false);
   const [modalHighestBid, setModalHighestBid] = useState(0);
+  const [modalBidsExist, setModalBidsExist] = useState(false); // false = Google Meet auction, highest bid is typed
   const [winnerGroupLabel, setWinnerGroupLabel] = useState("Choose a group");
 
   // Which screen the searchable dropdown edits:
@@ -797,6 +798,7 @@ const openWinnerModal = async (item: any) => {
 
   // Fetch bids so we can identify the exact groupMemberId
   setModalHighestBid(0);
+  setModalBidsExist(false);
 
   const gid = item.groupId?._id || "";
 
@@ -830,6 +832,8 @@ const openWinnerModal = async (item: any) => {
         : Array.isArray(data?.bids)
         ? data.bids
         : [];
+
+      setModalBidsExist(bids.length > 0);
 
       // Highest bid
       const highest = bids.reduce(
@@ -917,6 +921,14 @@ const openWinnerModal = async (item: any) => {
 
               if (spinBid?.memberId) {
                 setModalWinnerId((prev) => prev || String(spinBid.memberId));
+              } else if (spinData.winner.memberId) {
+                // Google Meet spin (no bids): the member comes from the spin panel
+                setModalWinnerId((prev) => prev || String(spinData.winner.memberId));
+              }
+
+              if (Number(spinData.winner.bidAmount) > 0 && bids.length === 0) {
+                setModalWinnerBidAmount((prev) => prev || String(spinData.winner.bidAmount));
+                setModalHighestBid((prev) => prev || Number(spinData.winner.bidAmount));
               }
             }
           }
@@ -1285,9 +1297,26 @@ const handleDeleteWinner = (item: any) => {
           <Text className="text-gray-700 font-medium mb-2">Highest Bid Amount</Text>
           <View className="bg-[#024e32]/5 rounded-xl px-4 py-3 mb-4 border border-[#024e32]/10 flex-row items-center justify-between">
             <Text className="text-gray-600 text-sm">Current Highest Bid</Text>
-            <Text className="text-[#024e32] font-bold text-base">
-              {modalHighestBid > 0 ? formatAmount(modalHighestBid) : "No bids yet"}
-            </Text>
+            {modalBidsExist ? (
+              <Text className="text-[#024e32] font-bold text-base">
+                {modalHighestBid > 0 ? formatAmount(modalHighestBid) : "No bids yet"}
+              </Text>
+            ) : (
+              // Google Meet auction (no bids in the app): admin can type it; it also fills Winning Bid
+              <TextInput
+                placeholder="No bids yet - enter"
+                value={modalHighestBid > 0 ? String(modalHighestBid) : ""}
+                onChangeText={(text) => {
+                  const digits = text.replace(/[^0-9]/g, "");
+                  setModalHighestBid(Number(digits) || 0);
+                  setModalWinnerBidAmount(digits);
+                }}
+                keyboardType="number-pad"
+                returnKeyType="done"
+                inputAccessoryViewID="winnerKeyboardDone"
+                style={{ textAlign: "right", fontWeight: "700", color: "#024e32", minWidth: 120 }}
+              />
+            )}
           </View>
 
           {/* WINNER BID AMOUNT */}

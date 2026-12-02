@@ -689,6 +689,29 @@ export default function AdminBidRoom() {
             <Text className="text-white font-bold ml-2">Open Live Spinner</Text>
           </TouchableOpacity>
 
+          {/* MEET SPIN PANEL: admin ticks who goes on the wheel (Google Meet auctions) */}
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: "/admin/meetspin",
+                params: {
+                  notificationId: String((params as any).notificationId || ""),
+                  groupId,
+                  groupCode,
+                  auctionEndDate: passedAuctionDate,
+                  auctionEndTime: passedAuctionTime,
+                },
+              })
+            }
+            activeOpacity={0.85}
+            className="mt-3 bg-[#C9A227] rounded-2xl py-3 flex-row items-center justify-center"
+          >
+            <MaterialIcons name="groups" size={20} color="#3B2A00" />
+            <Text className="font-bold ml-2" style={{ color: "#3B2A00" }}>
+              Meet Spin Panel (select members)
+            </Text>
+          </TouchableOpacity>
+
           {/* ===================================================
               SUMMARY
           =================================================== */}
