@@ -102,6 +102,7 @@ export function FollowUpDateField({
   onChange,
   minToday,
   hint,
+  compact,
 }: {
   label: string;
   value: string;
@@ -109,6 +110,8 @@ export function FollowUpDateField({
   /** employee form: do not allow a date before today */
   minToday?: boolean;
   hint?: string;
+  /** only a small pencil icon that opens the date picker */
+  compact?: boolean;
 }) {
   const [show, setShow] = useState(false);
   const [temp, setTemp] = useState<Date>(new Date());
@@ -136,6 +139,84 @@ export function FollowUpDateField({
     }
     if (date) setTemp(date);
   };
+
+  if (compact) {
+    return (
+      <View>
+        <TouchableOpacity
+          onPress={Platform.OS === "web" ? undefined : open}
+          activeOpacity={0.7}
+          accessibilityLabel={label}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: "#e6f4ee",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <MaterialIcons name="edit" size={15} color="#024e32" />
+          {Platform.OS === "web"
+            ? React.createElement("input", {
+                type: "date",
+                value: value || "",
+                min: minToday ? todayStr() : undefined,
+                onChange: (e: any) => {
+                  const v = String(e?.target?.value || "");
+                  if (v && !(minToday && v < todayStr())) onChange(v);
+                },
+                style: {
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  height: "100%",
+                  opacity: 0,
+                  cursor: "pointer",
+                },
+              })
+            : null}
+        </TouchableOpacity>
+
+        {show && Platform.OS === "android" && (
+          <DateTimePicker
+            value={temp}
+            mode="date"
+            display="default"
+            minimumDate={minimumDate}
+            onChange={handleChange}
+          />
+        )}
+
+        {show && Platform.OS === "ios" && (
+          <View className="bg-white rounded-xl border border-gray-200 p-2 mt-2" style={{ width: 300, maxWidth: "100%" }}>
+            <DateTimePicker
+              value={temp}
+              mode="date"
+              display="spinner"
+              themeVariant="light"
+              textColor="#111827"
+              minimumDate={minimumDate}
+              onChange={handleChange}
+            />
+            <TouchableOpacity
+              onPress={() => {
+                onChange(toDateStr(temp));
+                setShow(false);
+              }}
+              className="bg-[#024e32] py-2 rounded-lg mt-2"
+            >
+              <Text className="text-white text-center font-semibold">Done</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShow(false)} className="py-2 mt-1">
+              <Text className="text-gray-500 text-center">Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+    );
+  }
 
   return (
     <View className="mb-4">

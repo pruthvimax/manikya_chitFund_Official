@@ -7,6 +7,7 @@ import AnimatedSplash from "../components/AnimatedSplash";
 import { AppLockGate } from "../components/appLock";
 import BidNowGate from "../components/BidNowGate";
 import MemberBottomNav from "../components/MemberBottomNav";
+import NetworkGate from "../components/NetworkGate";
 import { Platform, View } from "react-native";
 import { navTouchHandlers } from "../components/navScrollBus";
 import { memberScreenLayout } from "../components/PageTransition";
@@ -99,6 +100,8 @@ export default function RootLayout() {
       <GlobalSpinAutoOpen />
       {/* optional member PIN lock (only when the member turned it on in Profile) */}
       <AppLockGate />
+      {/* "No internet connection" screen / red bar (member, employee, admin) */}
+      <NetworkGate />
       {/* animated opening screen: shown once when the app opens, then fades away */}
       <AnimatedSplash />
     </RootErrorBoundary>

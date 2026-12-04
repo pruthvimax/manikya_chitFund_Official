@@ -76,6 +76,13 @@ const MENU_ITEMS: MenuItem[] = [
     route: "/admin/penaltyWaivers",
     section: "Chit Operations",
   },
+  {
+    title: "Auction Winner Detail",
+    subtitle: "Enter the winner history members see",
+    icon: "emoji-events",
+    route: "/admin/winnerDetail",
+    section: "Chit Operations",
+  },
   { title: "Members", icon: "people", route: "/admin/membersView", section: "People" },
   { title: "Intrested Members", icon: "person-add", route: "/admin/interestedMembers", section: "People" },
   { title: "Member History", icon: "history", route: "/admin/memberHistory", section: "People" },

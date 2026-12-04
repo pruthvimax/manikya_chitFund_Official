@@ -286,7 +286,7 @@ function handleCallPress(phone: string) {
 }
 
 /* ================= ENTRY CARD (today's own entries) ================= */
-function EntryCard({ entry }: { entry: any }) {
+function EntryCard({ entry, onDateChange }: { entry: any; onDateChange?: (v: string) => void }) {
   return (
     <View className="bg-white rounded-2xl p-4 mb-3 border border-gray-100 shadow-sm">
       <View className="flex-row items-center justify-between">
@@ -339,10 +339,21 @@ function EntryCard({ entry }: { entry: any }) {
         </View>
       )}
 
-      {/* Follow-up date status (only when this lead has one) */}
-      {!!entry.followUpDate && (
-        <View className="flex-row mt-2">
-          <FollowUpChip entry={entry} />
+      {/* Follow-up date status + a small pencil: the employee can change the date (nothing else) */}
+      {(!!entry.followUpDate || onDateChange) && (
+        <View className="flex-row items-center mt-2">
+          {!!entry.followUpDate && <FollowUpChip entry={entry} />}
+          {onDateChange ? (
+            <View className={entry.followUpDate ? "ml-2" : ""}>
+              <FollowUpDateField
+                compact
+                label="Change follow-up date"
+                value={entry.followUpDate || ""}
+                onChange={onDateChange}
+                minToday
+              />
+            </View>
+          ) : null}
         </View>
       )}
     </View>
@@ -550,8 +561,30 @@ export default function DailyDatabase() {
     setFollowUpDate("");
   };
 
-  /* Mark one due follow-up as done (employee can only do this; the date
-     itself can only be changed by the admin). Asks first. */
+  /* Employee changes the follow-up date of one lead (only that field is sent).
+     A changed date puts the follow-up back to "pending" (backend rule). */
+  const changeFollowUpDate = async (entry: any, value: string) => {
+    if (!empId || value === (entry.followUpDate || "")) return;
+    try {
+      const res = await fetch(`${BACKEND_URL}/daily-database/${entry._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followUpDate: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        flash(data?.message || "Could not change the date", "error");
+        return;
+      }
+      flash("✓ Follow-up date changed");
+      loadEntries(empId);
+    } catch (err) {
+      console.log("Change follow-up date error:", err);
+      flash("Could not reach the server", "error");
+    }
+  };
+
+  /* Mark one due follow-up as done (asks first). */
   const markFollowUpDone = (entry: any) => {
     if (!empId) return;
 
@@ -854,7 +887,9 @@ export default function DailyDatabase() {
                 </Text>
               </View>
             ) : (
-              entries.map((entry) => <EntryCard key={entry._id} entry={entry} />)
+              entries.map((entry) => (
+                <EntryCard key={entry._id} entry={entry} onDateChange={(v) => changeFollowUpDate(entry, v)} />
+              ))
             )}
 
             <Text className="text-gray-400 text-[11px] text-center mt-2">

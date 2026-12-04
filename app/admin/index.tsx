@@ -788,6 +788,13 @@ export default function AdminIndex() {
             route="/admin/penaltyWaivers"
           />
 
+          <MenuCard
+            title="Auction Winner Detail"
+            subtitle="Enter the winner history members see"
+            icon="emoji-events"
+            route="/admin/winnerDetail"
+          />
+
           <MenuCard title="Profile" icon="person" route="/admin/profile" />
         </View>
         )}

@@ -1328,21 +1328,31 @@ import { markSeen } from "../components/auctionSeen";
                         </View>
                       </View>
 
-                      {/* BIDS */}
+                      {/* BIDS. Bid Now OFF (Meet / Zoom auction): hidden while the Meet runs,
+                          shown only from spin time, using the admin's Meet spin panel values. */}
+                      {(item.bidNowEnabled !== false ||
+                        (!isLive && Number(item.meetCount) > 0 && !!findSpinFor(item))) && (
                       <View style={{ flexDirection: "row", marginTop: 10 }}>
                         <View style={{ flex: 1, backgroundColor: accent.soft, borderRadius: 12, padding: 10, marginRight: 8 }}>
                           <Text style={{ fontSize: 10, fontWeight: "700", color: "#6b7280", letterSpacing: 0.8 }}>HIGHEST BID</Text>
                           <Text style={{ fontSize: 16, fontWeight: "800", color: accent.main, marginTop: 2 }}>
-                            {highestBid > 0 ? formatAmount(highestBid) : "-"}
+                            {(item.bidNowEnabled === false ? Number(item.meetBid) || 0 : highestBid) > 0
+                              ? formatAmount(item.bidNowEnabled === false ? Number(item.meetBid) : highestBid)
+                              : "-"}
                           </Text>
                         </View>
                         <View style={{ flex: 1, backgroundColor: accent.soft, borderRadius: 12, padding: 10 }}>
                           <Text style={{ fontSize: 10, fontWeight: "700", color: "#6b7280", letterSpacing: 0.8 }}>TOTAL BIDS</Text>
                           <Text style={{ fontSize: 16, fontWeight: "800", color: "#1f2937", marginTop: 2 }}>
-                            {notifBidsLoading ? "..." : notifBids.length}
+                            {item.bidNowEnabled === false
+                              ? Number(item.meetCount) || 0
+                              : notifBidsLoading
+                              ? "..."
+                              : notifBids.length}
                           </Text>
                         </View>
                       </View>
+                      )}
 
                       {/* COUNTDOWN TIMER */}
                       {item.auctionEndDate && item.auctionEndTime && (

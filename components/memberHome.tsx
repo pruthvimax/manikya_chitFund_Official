@@ -183,6 +183,8 @@ export function useHomeChitsData(userid: string | null, enabled: boolean) {
                   const bids = Array.isArray(bData) ? bData : Array.isArray(bData?.bids) ? bData.bids : [];
                   currentBid = bids.reduce((best: number, b: any) => Math.max(best, Number(b.bidAmount || 0)), 0);
                 } catch {}
+                // Google Meet auction (no bids in the app): show the amount the admin entered
+                if (currentBid === 0) currentBid = Number(latest.meetBid || 0);
                 found.push({
                   key: `${groupId}-${groupMemberId}`,
                   groupId,
@@ -589,12 +591,14 @@ export function LiveAuctionsSection({
   userid,
   wide,
   desktop,
+  onRefresh,
 }: {
   auctions: any[];
   loading: boolean;
   userid: string | null;
   wide: string;
   desktop: boolean;
+  onRefresh?: () => void;
 }) {
   useGroupLabel();
   const router = useRouter();
@@ -618,9 +622,23 @@ export function LiveAuctionsSection({
           <MaterialIcons name="confirmation-number" size={18} color={PALETTE.brand} />
           <Text style={{ color: PALETTE.brand, fontWeight: "700", fontSize: 16, marginLeft: 6 }}>Live Auctions</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push("/auctionroom")} activeOpacity={0.7}>
-          <Text style={{ color: PALETTE.brand, fontSize: 12, fontWeight: "600" }}>See all →</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          {onRefresh ? (
+            <TouchableOpacity
+              onPress={onRefresh}
+              disabled={loading}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Refresh live auctions"
+              style={{ marginRight: 14, opacity: loading ? 0.4 : 1 }}
+            >
+              <MaterialIcons name="refresh" size={20} color={PALETTE.brand} />
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity onPress={() => router.push("/auctionroom")} activeOpacity={0.7}>
+            <Text style={{ color: PALETTE.brand, fontSize: 12, fontWeight: "600" }}>See all →</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
@@ -647,6 +665,30 @@ export function LiveAuctionsSection({
           <Text style={{ color: "#9ca3af", fontSize: 12, marginTop: 4, textAlign: "center" }}>
             Check back soon — bids you can join will show up here
           </Text>
+          {onRefresh ? (
+            <TouchableOpacity
+              onPress={onRefresh}
+              activeOpacity={0.85}
+              accessibilityLabel="Refresh live auctions"
+              style={{
+                marginTop: 16,
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: PALETTE.brand,
+                paddingHorizontal: 22,
+                paddingVertical: 10,
+                borderRadius: 999,
+                shadowColor: PALETTE.brand,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 8,
+                elevation: 4,
+              }}
+            >
+              <MaterialIcons name="refresh" size={18} color="#ffffff" />
+              <Text style={{ color: "#ffffff", fontWeight: "700", fontSize: 13, marginLeft: 6 }}>Refresh</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>

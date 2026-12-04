@@ -29,6 +29,7 @@ import { usePushNotifications } from "../components/usePushNotifications";
 import { USE_NEW_MEMBER_DESIGN } from "../components/memberDesign";
 import { HomeHero, LiveAuctionsSection, useHomeChitsData } from "../components/memberHome";
 import { QuickActionsSection } from "../components/memberQuickActions";
+import { QuickLinksSection } from "../components/memberQuickLinks";
 import { LANGUAGE_SWITCH_ENABLED, t, useLang } from "../components/i18n";
 
 // =========================================================
@@ -154,7 +155,7 @@ export default function HomeScreen() {
     | { type: "image"; source: any; link: string; buttonPos: { xFrac: number; yFrac: number; wFrac: number; hFrac: number } }
     | { type: "text"; kn: string; en: string };
 
-  const slogans: HeroSlide[] = [
+  const heroSlides: HeroSlide[] = [
     {
       type: "image",
       source: require("../assets/images/member_slider_1_brand.png"),
@@ -210,6 +211,15 @@ export default function HomeScreen() {
       en: "Today's saving is tomorrow's chosen asset.",
     },
   ];
+
+  // The two photo slides alternate with the slogans:
+  // photo 1, slogan, photo 2, slogan, photo 1, slogan, ... (then the loop starts again)
+  const photoSlides = heroSlides.filter((x) => x.type === "image");
+  const textSlides = heroSlides.filter((x) => x.type === "text");
+  const slogans: HeroSlide[] =
+    photoSlides.length === 0
+      ? heroSlides
+      : textSlides.flatMap((t, i) => [photoSlides[i % photoSlides.length], t]);
 
   // =========================================================
   // INTRO VIDEO
@@ -1342,8 +1352,10 @@ export default function HomeScreen() {
               userid={memberUserid}
               wide={homeWidthClass}
               desktop={isDesktopOrLaptop}
+              onRefresh={home.reload}
             />
             <QuickActionsSection wide={homeWidthClass} />
+            <QuickLinksSection wide={homeWidthClass} />
             </>
           ) : (
             <>

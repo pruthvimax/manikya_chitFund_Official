@@ -20,6 +20,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import BACKEND_URL from "../config";
 import { markSeen } from "../components/auctionSeen";
+import AuctionHistoryModal from "../components/AuctionHistoryModal";
 import {
   cacheGet,
   cacheSet,
@@ -699,6 +700,7 @@ export default function MyChits() {
 
   /* result-history modal */
   const [historyVisible, setHistoryVisible] = useState(false);
+  const [winnerHistoryOpen, setWinnerHistoryOpen] = useState(false); // new "Auction winner history" page
   const [historyChit, setHistoryChit] = useState<any>(null);
   const [historyRows, setHistoryRows] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -1461,7 +1463,7 @@ export default function MyChits() {
                       <Cell label="Paid amount" value={money(chit.paidAmount)} />
                       <Cell
                         label="Due amount"
-                        value={money(chit.dueAmount)}
+                        value={chit.dueAmount > 0 ? `- ${money(chit.dueAmount)}` : money(chit.dueAmount)}
                         color={chit.dueAmount > 0 ? "#e8501f" : "#16a34a"}
                       />
                     </View>
@@ -1648,7 +1650,7 @@ export default function MyChits() {
                         className={`flex-row items-center justify-between ${T.rowPx} ${T.rowPy} border-t border-gray-100`}
                       >
                         <TouchableOpacity
-                          onPress={() => openResultHistory(chit)}
+                          onPress={() => setWinnerHistoryOpen(true)}
                           activeOpacity={0.85}
                           className={`border border-[#024e32] rounded-full ${
                             A ? "px-4 py-1.5" : "px-5 py-2"
@@ -1657,16 +1659,6 @@ export default function MyChits() {
                           <Text
                             className={`text-[#024e32] font-semibold ${T.base}`}
                           >{t("History")}</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          onPress={() => openBidNow(chit)}
-                          activeOpacity={0.85}
-                          className={`bg-[#024e32] rounded-full ${
-                            A ? "px-5 py-2" : "px-6 py-2.5"
-                          }`}
-                        >
-                          <Text className={`text-white font-bold ${T.base}`}>{t("Bid Now")}</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -2111,6 +2103,8 @@ export default function MyChits() {
           </View>
         </View>
       </Modal>
+
+      <AuctionHistoryModal visible={winnerHistoryOpen} userid={userid} onClose={() => setWinnerHistoryOpen(false)} />
     </SafeAreaView>
   );
 }

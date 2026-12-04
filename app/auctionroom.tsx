@@ -21,6 +21,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import BACKEND_URL from "../config";
 import StartLockBar from "../components/StartLock";
+import AuctionHistoryModal from "../components/AuctionHistoryModal";
 import { HIDE_GROUP_ID, useGroupLabel } from "../components/groupLabel";
 
 // =========================================================
@@ -469,6 +470,7 @@ export default function UserNotifications() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   /* ================= SESSION GUARD ================= */
   useEffect(() => {
@@ -588,9 +590,15 @@ export default function UserNotifications() {
             <MaterialIcons name={searchOpen ? "close" : "search"} size={26} color="white" />
           </TouchableOpacity>
 
-          <View className="mt-1">
-            <MaterialIcons name="notifications" size={24} color="white" />
-          </View>
+          <TouchableOpacity
+            onPress={() => setHistoryOpen(true)}
+            activeOpacity={0.8}
+            className="mt-1"
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityLabel="Auction winner history"
+          >
+            <MaterialIcons name="history" size={26} color="white" />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -994,6 +1002,8 @@ export default function UserNotifications() {
         )}
 
       </View>
+
+      <AuctionHistoryModal visible={historyOpen} userid={userid} onClose={() => setHistoryOpen(false)} />
     </SafeAreaView>
   );
 }
